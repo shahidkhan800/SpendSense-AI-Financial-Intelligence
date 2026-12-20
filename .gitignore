@@ -1,0 +1,9 @@
+
+.venv/
+venv/
+__pycache__/
+*.pyc
+spendsense.db
+.streamlit/secrets.toml
+.env
+.DS_Store

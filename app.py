@@ -254,8 +254,9 @@ def load_table(table):
     )
 
 
+
 # ============================================================
-# 3. GROQ AI CONNECTION
+# 3. GROQ AI CONNECTION - OPENAI GPT-OSS
 # ============================================================
 
 def get_api_key():
@@ -263,16 +264,32 @@ def get_api_key():
     key = os.getenv("GROQ_API_KEY")
 
     try:
-
         key = st.secrets.get(
             "GROQ_API_KEY",
             key
         )
-
     except Exception:
         pass
 
     return key
+
+
+def get_groq_model():
+
+    model = os.getenv(
+        "GROQ_MODEL",
+        "openai/gpt-oss-120b"
+    )
+
+    try:
+        model = st.secrets.get(
+            "GROQ_MODEL",
+            model
+        )
+    except Exception:
+        pass
+
+    return model
 
 
 def groq_chat(
@@ -284,7 +301,7 @@ def groq_chat(
     api_key = get_api_key()
 
     if not api_key:
-        return None
+        return "AI_ERROR: Groq API key is missing."
 
     try:
 
@@ -292,29 +309,40 @@ def groq_chat(
 
         client = Groq(api_key=api_key)
 
-        model = os.getenv(
-            "GROQ_MODEL",
-            "llama-3.3-70b-versatile"
-        )
+        model = get_groq_model()
 
         arguments = {
             "model": model,
+
             "messages": [
                 {
                     "role": "system",
-                    "content": system_prompt or
-                    "You are SpendSense, an accurate personal finance assistant."
+                    "content": (
+                        system_prompt or
+                        "You are SpendSense, an accurate "
+                        "personal finance assistant. "
+                        "Provide practical, clear and "
+                        "responsible financial guidance."
+                    )
                 },
                 {
                     "role": "user",
                     "content": prompt
                 }
             ],
-            "temperature": 0.2,
-            "max_tokens": 1800
+
+            "temperature": 0.6,
+
+            "max_completion_tokens": 3000,
+
+            "reasoning_effort": "medium",
+
+            "include_reasoning": False
         }
 
+        # Enable JSON output when required
         if json_mode:
+
             arguments["response_format"] = {
                 "type": "json_object"
             }
@@ -330,6 +358,10 @@ def groq_chat(
         return f"AI_ERROR: {str(error)}"
 
 
+# ============================================================
+# JSON RESPONSE PARSER
+# ============================================================
+
 def parse_json_response(response):
 
     if not response:
@@ -344,20 +376,34 @@ def parse_json_response(response):
 
     except Exception:
 
-        match = re.search(
-            r"\{.*\}",
+        # Remove possible Markdown code fences
+        cleaned = re.sub(
+            r"```(?:json)?",
+            "",
             response,
-            re.DOTALL
-        )
+            flags=re.IGNORECASE
+        ).replace("```", "").strip()
 
-        if match:
+        try:
+            return json.loads(cleaned)
 
-            try:
-                return json.loads(match.group())
-            except Exception:
-                return None
+        except Exception:
 
-        return None
+            match = re.search(
+                r"\{.*\}",
+                cleaned,
+                re.DOTALL
+            )
+
+            if match:
+
+                try:
+                    return json.loads(match.group())
+                except Exception:
+                    return None
+
+            return None
+
 
 
 # ============================================================
